@@ -18,7 +18,19 @@ build/
 *.egg
 
 # ── Trained model artifacts (regenerar con: uv run python train.py) ───────────
-models/
+#models/
+# ── Modelos: se versionan solo los finales (los usa la app y el despliegue) ──
+models/*
+!models/lora_final/
+!models/flan_config.json
+!models/classifier.joblib
+!models/tfidf.joblib
+!models/scaler_emb.joblib
+!models/scaler_final.joblib
+!models/mlb.joblib
+!models/threshold_vec.npy
+
+
 
 # ── Environment variables ─────────────────────────────────────────────────────
 .env
@@ -54,3 +66,11 @@ htmlcov/
 
 # ── mypy ──────────────────────────────────────────────────────────────────────
 .mypy_cache/
+
+# Proyecto Scene2Genre-LLM: archivos generados que no van en git
+data/
+mlruns/
+mlflow.db
+results/.test_used_*
+# Bloqueo temporal de Word
+~$*

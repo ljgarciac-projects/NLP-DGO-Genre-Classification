@@ -1,0 +1,16 @@
+# Dependencias para Streamlit Community Cloud (solo la app; sin GPU).
+# torch se toma de la página de versiones CPU de PyTorch: evita instalar las librerías CUDA (varios GB).
+--find-links https://download.pytorch.org/whl/cpu/torch/
+torch==2.14.1+cpu
+transformers
+peft
+sentence-transformers
+spacy
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+scikit-learn
+scipy
+pandas
+numpy
+plotly
+streamlit
+joblib

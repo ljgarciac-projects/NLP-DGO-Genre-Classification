@@ -1,0 +1,22 @@
+{
+ "n_train": 5990,
+ "n_val": 1318,
+ "n_test": 1296,
+ "n_generos": 27,
+ "minoritarios": [
+  "Film-Noir",
+  "Game-Show",
+  "History",
+  "Music",
+  "Musical",
+  "News",
+  "Reality-TV",
+  "Short",
+  "Sport",
+  "Talk-Show",
+  "War",
+  "Western"
+ ],
+ "zeroshot_prompt": "v2",
+ "max_labels": 5
+}

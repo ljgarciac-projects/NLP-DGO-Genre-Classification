@@ -1,0 +1,5 @@
+# Streamlit revisa los módulos importados para recargar la app al guardar cambios. Con transformers instalado,
+# esa revisión intenta abrir cientos de submódulos de visión (vitpose, yolos, zoedepth…) que piden torchvision
+# y llenan la terminal de tracebacks inofensivos. Se desactiva: tras editar app.py, recargue con «Rerun».
+[server]
+fileWatcherType = "none"

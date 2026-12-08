@@ -1,144 +1,59 @@
 """
-Training script — run once to generate model artifacts in models/.
-Usage: python train.py
+PASO 4 · Entrenar el baseline híbrido de Scene2Genre (TF-IDF de lemas + embeddings MiniLM → OneVsRest LogReg).
+
+Es el train.py original, adaptado al proyecto de comparación de modelos:
+  · usa el split deduplicado y estratificado de prepare_data.py (data/split.json), no un train_test_split aleatorio;
+  · la entrada es la sinopsis limpia, la misma que reciben los modelos FLAN-T5;
+  · los umbrales manuales («matching the notebook») están APAGADOS por defecto (MANUAL_OVERRIDES = False): así ningún umbral
+    depende de haber mirado resultados anteriores. Ponga True para reproducir el train.py original;
+  · además de los artefactos de models/ (que usa la app), guarda las predicciones en results/ y registra los runs en MLflow;
+  · calcula también la referencia trivial (predecir siempre Drama y Comedy).
+
+Uso:  uv run python train.py        (los lemas y embeddings se calculan una vez y quedan en data/)
 """
-import sys
-from pathlib import Path
+import json
 
-sys.path.insert(0, str(Path(__file__).parent))
-
-import numpy as np
-import pandas as pd
 import joblib
-from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import MultiLabelBinarizer, StandardScaler, MaxAbsScaler
+import numpy as np
+from scipy.sparse import hstack
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import classification_report, f1_score
 from sklearn.multiclass import OneVsRestClassifier
-from sklearn.metrics import f1_score, classification_report
-from scipy.sparse import hstack
+from sklearn.preprocessing import MaxAbsScaler, MultiLabelBinarizer, StandardScaler
 
+from src.eval_utils import DATA, MAX_LABELS, MODELS, OUT, binarize, data_fingerprint, load_data, score_and_log
 from src.preprocessing import load_spacy_model, preprocess_text
 
-MODELS_DIR = Path("models")
-MODELS_DIR.mkdir(exist_ok=True)
-DATA_PATH = Path("notebooks/KLUSTERS.xlsx")
+MANUAL_OVERRIDES = False
 
-# ── Load data ──────────────────────────────────────────────────────────────
-print("Loading data...")
-df = pd.read_excel(DATA_PATH, engine="openpyxl")
-df = df[["plot", "genres"]].dropna().reset_index(drop=True)
-print(f"  {len(df)} rows loaded")
 
-# ── Preprocess ─────────────────────────────────────────────────────────────
-print("Loading spaCy model...")
-nlp = load_spacy_model()
+def get_lemmas(df, fp):
+    """Lemas con spaCy (lento): se calculan una vez y se guardan en data/."""
+    path = DATA / f"lemmas_{fp}.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    print("Preprocesando sinopsis con spaCy (varios minutos, solo la primera vez)...")
+    nlp = load_spacy_model()
+    lemmas = [preprocess_text(t, nlp) for t in df["plot"]]
+    path.write_text(json.dumps(lemmas))
+    return lemmas
 
-print("Preprocessing plots (this may take several minutes)...")
-df["plot_lemmas"] = df["plot"].astype(str).apply(lambda x: preprocess_text(x, nlp))
 
-def parse_genres(x):
-    if isinstance(x, str):
-        return eval(x)
-    return x
+def get_embeddings(df, fp):
+    """Embeddings all-MiniLM-L6-v2: se calculan una vez y se guardan en data/."""
+    path = DATA / f"emb_minilm_{fp}.npy"
+    if path.exists():
+        return np.load(path)
+    print("Codificando embeddings con all-MiniLM-L6-v2...")
+    from sentence_transformers import SentenceTransformer
+    emb = SentenceTransformer("all-MiniLM-L6-v2").encode(df["plot"].tolist(), show_progress_bar=True)
+    np.save(path, emb)
+    return emb
 
-df["genres"] = df["genres"].apply(parse_genres)
 
-mlb = MultiLabelBinarizer()
-y = mlb.fit_transform(df["genres"])
-print(f"  Genres: {list(mlb.classes_)}")
-
-# ── Split 70 / 15 / 15 ────────────────────────────────────────────────────
-X_train, X_temp, y_train, y_temp = train_test_split(
-    df["plot"], y, test_size=0.30, random_state=42
-)
-X_val, X_test, y_val, y_test = train_test_split(
-    X_temp, y_temp, test_size=0.50, random_state=42
-)
-X_lemmas_train = df.loc[X_train.index, "plot_lemmas"]
-X_lemmas_val   = df.loc[X_val.index,   "plot_lemmas"]
-X_lemmas_test  = df.loc[X_test.index,  "plot_lemmas"]
-print(f"  Split: {len(X_train)} train / {len(X_val)} val / {len(X_test)} test")
-
-# ── Embeddings ─────────────────────────────────────────────────────────────
-print("Encoding embeddings with all-MiniLM-L6-v2...")
-from sentence_transformers import SentenceTransformer
-emb_model = SentenceTransformer("all-MiniLM-L6-v2")
-X_train_emb = emb_model.encode(X_train.tolist(), show_progress_bar=True)
-X_val_emb   = emb_model.encode(X_val.tolist(),   show_progress_bar=True)
-X_test_emb  = emb_model.encode(X_test.tolist(),  show_progress_bar=True)
-
-# ── TF-IDF ─────────────────────────────────────────────────────────────────
-print("Building TF-IDF features...")
-tfidf = TfidfVectorizer(
-    max_features=30000,
-    ngram_range=(1, 3),
-    min_df=3,
-    max_df=0.90,
-    sublinear_tf=True,
-)
-X_train_tfidf = tfidf.fit_transform(X_lemmas_train)
-X_val_tfidf   = tfidf.transform(X_lemmas_val)
-X_test_tfidf  = tfidf.transform(X_lemmas_test)
-
-# ── Scale and stack ────────────────────────────────────────────────────────
-print("Scaling and stacking features...")
-scaler_emb = StandardScaler(with_mean=False)
-X_train_emb = scaler_emb.fit_transform(X_train_emb)
-X_val_emb   = scaler_emb.transform(X_val_emb)
-X_test_emb  = scaler_emb.transform(X_test_emb)
-
-X_train_final = hstack([X_train_emb, X_train_tfidf])
-X_val_final   = hstack([X_val_emb,   X_val_tfidf])
-X_test_final  = hstack([X_test_emb,  X_test_tfidf])
-
-scaler_final = MaxAbsScaler()
-X_train_final = scaler_final.fit_transform(X_train_final)
-X_val_final   = scaler_final.transform(X_val_final)
-X_test_final  = scaler_final.transform(X_test_final)
-
-# ── Train classifier ───────────────────────────────────────────────────────
-print("Training OneVsRest LogisticRegression...")
-clf = OneVsRestClassifier(
-    LogisticRegression(
-        max_iter=2000,
-        class_weight="balanced",
-        C=2.0,
-        solver="liblinear",
-    )
-)
-clf.fit(X_train_final, y_train)
-
-# ── Threshold tuning ───────────────────────────────────────────────────────
-print("Tuning thresholds on validation set...")
-y_val_proba = clf.predict_proba(X_val_final)
-search_thresholds = np.arange(0.10, 0.80, 0.05)
-classes = mlb.classes_
-threshold_map = {}
-
-for i, genre in enumerate(classes):
-    best_thr, best_f1 = 0.5, 0.0
-    for thr in search_thresholds:
-        pred_i = (y_val_proba[:, i] >= thr).astype(int)
-        f1 = f1_score(y_val[:, i], pred_i, zero_division=0)
-        if f1 > best_f1:
-            best_f1, best_thr = f1, thr
-    threshold_map[genre] = best_thr
-
-# Manual overrides matching the notebook
-for g in ["Sci-Fi", "Short", "Horror", "Fantasy"]:
-    if g in threshold_map:
-        threshold_map[g] = max(threshold_map[g], 0.50)
-if "Drama" in threshold_map:
-    threshold_map["Drama"] = min(threshold_map["Drama"], 0.30)
-
-threshold_vec = np.array([threshold_map[g] for g in classes])
-
-# ── Evaluate on test ───────────────────────────────────────────────────────
-print("\nTest set metrics:")
-y_test_proba = clf.predict_proba(X_test_final)
-
-def decode_row(probs, thr_vec, min_ratio=0.80, max_labels=3):
+def decode_row(probs, thr_vec, min_ratio=0.80, max_labels=MAX_LABELS):
+    """Regla del train.py original: géneros sobre su umbral, siempre el más probable, y como máximo MAX_LABELS (el original usaba 3)."""
     active = np.where(probs >= thr_vec)[0].tolist()
     top1 = int(np.argmax(probs))
     top1_prob = probs[top1]
@@ -149,23 +64,87 @@ def decode_row(probs, thr_vec, min_ratio=0.80, max_labels=3):
     filtered = [i for i in active if i == top1 or probs[i] >= top1_prob * min_ratio]
     return sorted(filtered, key=lambda i: probs[i], reverse=True)[:max_labels]
 
-pred_rows = []
-for i in range(len(y_test_proba)):
-    idxs = decode_row(y_test_proba[i], threshold_vec)
-    row = np.zeros(len(classes), dtype=int)
-    row[idxs] = 1
-    pred_rows.append(row)
 
-y_pred = np.vstack(pred_rows)
-print(classification_report(y_test, y_pred, target_names=classes))
+def predict(proba, thr_vec):
+    y = np.zeros(proba.shape, dtype=int)
+    for r, p in enumerate(proba):
+        y[r, decode_row(p, thr_vec)] = 1
+    return y
 
-# ── Save artifacts ─────────────────────────────────────────────────────────
-print("Saving artifacts to models/...")
-joblib.dump(clf,          MODELS_DIR / "classifier.joblib")
-joblib.dump(tfidf,        MODELS_DIR / "tfidf.joblib")
-joblib.dump(scaler_emb,   MODELS_DIR / "scaler_emb.joblib")
-joblib.dump(scaler_final, MODELS_DIR / "scaler_final.joblib")
-joblib.dump(mlb,          MODELS_DIR / "mlb.joblib")
-np.save(MODELS_DIR / "threshold_vec.npy", threshold_vec)
 
-print("Done! Run: streamlit run app.py")
+def main():
+    print("Cargando datos (data/clean.csv y data/split.json)...")
+    df, split, genres = load_data()
+    assert (df.index.values == np.arange(len(df))).all()        # id = posición: se indexan los arrays directamente
+    mlb = MultiLabelBinarizer(classes=genres).fit(df["genres"])
+    Y = binarize(df["genres"], genres)
+    tr, va, te = split["train"], split["val"], split["test"]
+    print(f"  Split: {len(tr)} train / {len(va)} val / {len(te)} test · {len(genres)} géneros")
+
+    # ── Referencia trivial: siempre Drama y Comedy ──
+    for name, ids in (("val", va), ("test", te)):
+        y = np.zeros((len(ids), len(genres)), dtype=int)
+        y[:, [genres.index("Drama"), genres.index("Comedy")]] = 1
+        score_and_log("trivial", name, df.loc[ids], y, genres, {"modelo": "siempre Drama y Comedy"})
+
+    # ── Características ──
+    fp = data_fingerprint()
+    lemmas, emb = get_lemmas(df, fp), get_embeddings(df, fp)
+    print("Construyendo TF-IDF...")
+    tfidf = TfidfVectorizer(max_features=30000, ngram_range=(1, 3), min_df=3, max_df=0.90, sublinear_tf=True)
+    X_tfidf = {"train": tfidf.fit_transform([lemmas[i] for i in tr])}
+    X_tfidf["val"], X_tfidf["test"] = (tfidf.transform([lemmas[i] for i in ids]) for ids in (va, te))
+
+    print("Escalando y combinando características...")
+    scaler_emb = StandardScaler(with_mean=False).fit(emb[tr])
+    X = {k: hstack([scaler_emb.transform(emb[ids]), X_tfidf[k]]) for k, ids in (("train", tr), ("val", va), ("test", te))}
+    scaler_final = MaxAbsScaler().fit(X["train"])
+    X = {k: scaler_final.transform(v) for k, v in X.items()}
+
+    # ── Clasificador ──
+    print("Entrenando OneVsRest LogisticRegression...")
+    clf = OneVsRestClassifier(LogisticRegression(max_iter=2000, class_weight="balanced", C=2.0, solver="liblinear"))
+    clf.fit(X["train"], Y[tr])
+
+    # ── Umbral por género, ajustado SOLO en validación ──
+    print("Ajustando umbrales en validación...")
+    proba_val = clf.predict_proba(X["val"])
+    thr = {}
+    for i, g in enumerate(genres):
+        best_thr, best_f1 = 0.5, 0.0
+        for t in np.arange(0.10, 0.80, 0.05):
+            f1 = f1_score(Y[va][:, i], (proba_val[:, i] >= t).astype(int), zero_division=0)
+            if f1 > best_f1:
+                best_f1, best_thr = f1, t
+        thr[g] = best_thr
+    if MANUAL_OVERRIDES:                                         # los ajustes manuales del train.py original
+        for g in ["Sci-Fi", "Short", "Horror", "Fantasy"]:
+            thr[g] = max(thr[g], 0.50)
+        thr["Drama"] = min(thr["Drama"], 0.30)
+    thr_vec = np.array([thr[g] for g in genres])
+
+    # ── Evaluación (el baseline no tiene más decisiones que tomar: se mide val y test en la misma corrida) ──
+    params = {"modelo": "TF-IDF lemas + MiniLM + OvR LogReg", "C": 2.0, "ngram": "1-3", "manual_overrides": MANUAL_OVERRIDES}
+    proba_test = clf.predict_proba(X["test"])
+    np.save(OUT / "proba_baseline_val.npy", proba_val)          # probabilidades: permiten re-decodificar con otro límite de géneros
+    np.save(OUT / "proba_baseline_test.npy", proba_test)         # (lo usa cap_sensitivity.py)
+    score_and_log("baseline", "val", df.loc[va], predict(proba_val, thr_vec), genres, params)
+    y_test = predict(proba_test, thr_vec)
+    score_and_log("baseline", "test", df.loc[te], y_test, genres, params)
+    print("\nMétricas por género en test:")
+    print(classification_report(Y[te], y_test, target_names=genres, zero_division=0))
+
+    # ── Artefactos para la app (pestaña «Predicción») ──
+    print("Guardando artefactos en models/...")
+    joblib.dump(clf, MODELS / "classifier.joblib")
+    joblib.dump(tfidf, MODELS / "tfidf.joblib")
+    joblib.dump(scaler_emb, MODELS / "scaler_emb.joblib")
+    joblib.dump(scaler_final, MODELS / "scaler_final.joblib")
+    joblib.dump(mlb, MODELS / "mlb.joblib")
+    np.save(MODELS / "threshold_vec.npy", thr_vec)
+    (OUT / "baseline_thresholds.json").write_text(json.dumps({g: float(t) for g, t in thr.items()}, indent=1))
+    print("Listo. Siguiente paso: flan_zeroshot.py y flan_lora.py (o compare.py si ya los ejecutó).")
+
+
+if __name__ == "__main__":
+    main()

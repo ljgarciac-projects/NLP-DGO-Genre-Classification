@@ -1,0 +1,5 @@
+{
+ "zeroshot_prompt": "v2",
+ "lora_prompt": "v1",
+ "lora_run": "lora_r16_lr0.001_e5_v1"
+}
