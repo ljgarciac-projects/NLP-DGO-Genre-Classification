@@ -1,0 +1,12 @@
+{
+ "modelo": "FLAN-T5 few-shot (k=2)",
+ "split": "val",
+ "n": 1318,
+ "tokens_entrada_por_titulo": 300.7,
+ "tokens_salida_por_titulo": 18.0,
+ "tokens_entrada_zeroshot_por_titulo": 171.7,
+ "latencia_s_por_titulo": 0.069,
+ "costo_usd_total": 0.0,
+ "dispositivo": "cuda",
+ "f1_macro": 0.21709628106059858
+}

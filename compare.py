@@ -4,7 +4,8 @@ ejemplos corregidos/dañados y una muestra de errores para revisar a mano.
 
 Uso:  python compare.py                      (usa el prompt v1 de zero-shot)
       python compare.py --zeroshot v2        (si v2 ganó en validación)
-Genera en results/ (los lee la pestaña «Comparación de modelos» de Streamlit): tabla_resultados.csv · f1_por_genero.csv/.png · bootstrap.csv · ejemplos_corregidos_danados.csv · errores_para_revision.csv
+      python compare.py --zeroshot v2 --fewshot 4 --sonnet     (agrega few-shot con el k elegido y Claude Sonnet)
+Genera en results/ (los lee la pestaña «Comparación de modelos» de Streamlit): tabla_resultados.csv · f1_por_genero.csv/.png · bootstrap.csv · costos.csv · ejemplos_corregidos_danados.csv · errores_para_revision.csv
 """
 import argparse
 import json
@@ -29,6 +30,8 @@ def sample_f1(y, p):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--zeroshot", default="v1", choices=["v1", "v2"])
+    ap.add_argument("--fewshot", type=int, choices=[2, 4, 8], default=None, help="k de few-shot elegido en validación")
+    ap.add_argument("--sonnet", action="store_true", help="incluir Claude Sonnet 5.5 (claude_sonnet.py)")
     args = ap.parse_args()
 
     test_df, genres = get_split("test")
@@ -38,6 +41,12 @@ def main():
 
     runs = {"Trivial (Drama + Comedy)": "trivial", "Baseline híbrido": "baseline",
             f"FLAN-T5 zero-shot ({args.zeroshot})": f"zeroshot_{args.zeroshot}", "FLAN-T5 + LoRA": "lora"}
+    fs = f"FLAN-T5 few-shot (k={args.fewshot})"
+    son = "Claude Sonnet 5.5 zero-shot"
+    if args.fewshot:
+        runs[fs] = f"fewshot_k{args.fewshot}_v2"
+    if args.sonnet:
+        runs[son] = "sonnet_v2"
     preds, raws = {}, {}
     for label, name in runs.items():
         if not (OUT / f"pred_{name}_test.csv").exists():
@@ -52,7 +61,8 @@ def main():
     (OUT / "info.json").write_text(json.dumps({
         "n_train": len(split["train"]), "n_val": len(split["val"]), "n_test": len(split["test"]),
         "n_generos": len(genres), "minoritarios": groups.loc[groups["group"] == "minoritario", "genre"].tolist(),
-        "zeroshot_prompt": args.zeroshot, "max_labels": MAX_LABELS}, indent=1))
+        "zeroshot_prompt": args.zeroshot, "max_labels": MAX_LABELS, "fewshot_k": args.fewshot,
+        "sonnet_model": "claude-sonnet-5-5" if args.sonnet else None}, indent=1))
 
     # ── 0b. Predicciones de test de todos los modelos (las usa la pestaña «Métricas por modelo» de la app) ──
     nombres_g = lambda y: ", ".join(g for g, v in zip(genres, y) if v)
@@ -84,7 +94,7 @@ def main():
     lora, base = "FLAN-T5 + LoRA", "Baseline híbrido"
     zs = f"FLAN-T5 zero-shot ({args.zeroshot})"
     filas = []
-    for a, b in ((lora, base), (lora, zs), (zs, base)):
+    for a, b in ((lora, base), (lora, zs), (zs, base), (fs, zs), (fs, base), (son, lora), (son, base)):
         if a in preds and b in preds:
             d, lo, hi = bootstrap_diff(y_true, preds[a], preds[b])
             filas.append({"comparación": f"{a} - {b}", "dif_F1_macro": d, "IC95_inf": lo, "IC95_sup": hi, "incluye_0": lo <= 0 <= hi})
@@ -93,6 +103,22 @@ def main():
         boot.to_csv(OUT / "bootstrap.csv", index=False)
         print("\n=== Diferencia de F1 macro con IC 95 % (bootstrap) ===")
         print(boot.round(3).to_string(index=False))
+
+    # ── 3b. Costo por título: tokens, latencia y USD (escritos por flan_fewshot.py, lora_latency.py y claude_sonnet.py) ──
+    # La latencia de LoRA se mide en validación (lora_latency.py): si no hay archivo de test se usa el de validación.
+    filas = []
+    for label, name in runs.items():
+        path = next((q for q in (OUT / f"costo_{name}_test.json", OUT / f"costo_{name}_val.json") if q.exists()), None)
+        if label in preds and path is not None:
+            d = json.loads(path.read_text(encoding="utf-8"))
+            filas.append({"modelo": label, "medido_en": d.get("split", "test"), **{k: d.get(k) for k in (
+                "tokens_entrada_por_titulo", "tokens_salida_por_titulo", "tokens_entrada_zeroshot_por_titulo",
+                "latencia_s_por_titulo", "costo_usd_total", "costo_usd_por_1000_titulos", "dispositivo", "tarifa")}})
+    if filas:
+        costos = pd.DataFrame(filas).dropna(axis=1, how="all")
+        costos.to_csv(OUT / "costos.csv", index=False)
+        print("\n=== Costo por título (test) ===")
+        print(costos.to_string(index=False))
 
     # ── 4. Títulos corregidos y dañados por LoRA frente al baseline ──
     if lora in preds and base in preds:

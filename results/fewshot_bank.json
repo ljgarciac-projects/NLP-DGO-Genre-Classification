@@ -1,0 +1,51 @@
+{
+ "prompt": "v2",
+ "ejemplos": [
+  {
+   "id": 5353,
+   "plot": "Covers a range of subjects in politics, business and technology that shape the future, using a combination of documentary shorts, illuminating interviews with major newsmakers and trustworthy insights delivered with Axios' signature \"Smart Brevity\" in a succinct, shareable format.",
+   "genres": "Documentary, Talk-Show, News"
+  },
+  {
+   "id": 437,
+   "plot": "24 of the best junior home cooks in the country between the ages of eight and 13 will compete in the first audition round and present their dishes to the judges.",
+   "genres": "Family, Reality-TV, Game-Show"
+  },
+  {
+   "id": 3036,
+   "plot": "The public defender's secretary and an ex-convict get married and try to make a life together, but a series of disasters sends their lives spiraling out of control.",
+   "genres": "Drama, Crime, Film-Noir"
+  },
+  {
+   "id": 6249,
+   "plot": "A trapper and his two partners work as scouts for a remote army fort where they witness an incompetent colonel's decision to throw his small unprepared garrison against Red Cloud's sizable Sioux force.",
+   "genres": "Romance, History, Western"
+  },
+  {
+   "id": 8185,
+   "plot": "A down-on-his-luck music manager discovers a teenage girl with an extraordinary voice while on a music tour in Afghanistan and takes her to Kabul to compete on the popular television show, Afghan Star.",
+   "genres": "Comedy, Music, War"
+  },
+  {
+   "id": 4462,
+   "plot": "An unknown virus has destroyed almost the entire human population. Oblivious to the true nature of the disease, the remaining survivors escape to the sea in great ships.",
+   "genres": "Sci-Fi, Animation, Short"
+  },
+  {
+   "id": 44,
+   "plot": "Constructed from over 500 hours of never-before-seen footage, this documentary centers on the career of celebrated football player Diego Armando Maradona, who played for S.S.C. Napoli in the 1980s.",
+   "genres": "Documentary, Biography, Sport"
+  },
+  {
+   "id": 6738,
+   "plot": "When a new student arrives at Castle Rock Residence, dark secrets from the past are unveiled, putting at risk the lives of every one living inside.",
+   "genres": "Adventure, Mystery, Horror"
+  }
+ ],
+ "generos_sin_ejemplo_k8": [
+  "Action",
+  "Fantasy",
+  "Musical",
+  "Thriller"
+ ]
+}

@@ -1,0 +1,21 @@
+id,pred,raw_output
+2,"[""Comedy"", ""Drama"", ""Horror""]","Drama, Comedy, Horror"
+21,"[""Crime""]",Crime
+42,"[""History"", ""Horror"", ""Music"", ""Musical"", ""Mystery""]","History, Horror, Music, Musical, Mystery"
+54,"[""Comedy"", ""Drama"", ""Fantasy"", ""Film-Noir"", ""Horror""]","Drama, Fantasy, Film-Noir, Comedy, Comedy, Horror, Music, Musical, Mystery, Horror"
+60,"[""Comedy"", ""Drama"", ""Horror""]","Drama, Comedy, Horror, Comedy, Comedy, Horror"
+66,"[""Comedy"", ""Crime""]","Comedy, Crime, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy,"
+67,"[""Comedy"", ""Mystery""]","Comedy, Comedy, Mystery, Comedy"
+70,"[""Biography""]",Biography
+82,"[""Comedy""]","Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy,"
+85,"[""Comedy"", ""Drama"", ""Horror"", ""Music"", ""Musical""]","Drama, Comedy, Comedy, Horror, Music, Musical, Mystery, Music, Comedy"
+89,"[""Thriller""]",Thriller
+92,"[""Reality-TV""]",Reality-TV
+94,"[""Game-Show""]",Game-Show
+98,"[""Comedy""]","Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy,"
+105,"[""Comedy"", ""Horror"", ""Mystery""]","Comedy, Comedy, Horror, Mystery, Comedy, Comedy, Horror"
+112,"[""Comedy"", ""Drama"", ""Family"", ""Fantasy"", ""Film-Noir""]","Drama, Family, Fantasy, Film-Noir, Comedy, Comedy, Horror, Music, Musical, Mystery, Music, Thriller, War, Western"
+115,"[""Comedy""]","Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy,"
+116,"[""Crime""]",Crime
+134,"[""Comedy"", ""Drama"", ""Horror"", ""Thriller""]","Drama, Comedy, Comedy, Horror, Comedy, Comedy, Horror, Thriller"
+138,"[""Comedy"", ""Film-Noir"", ""Horror"", ""Music"", ""Thriller""]","Film-Noir, Comedy, Comedy, Comedy, Horror, Music, Music, Thriller, Horror"

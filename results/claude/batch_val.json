@@ -1,0 +1,8 @@
+{
+ "batches": [
+  "msgbatch_01Ar6dCrM9gBVqwRKXDJcadn"
+ ],
+ "limit": null,
+ "model": "claude-sonnet-5-5",
+ "prompt": "v2"
+}

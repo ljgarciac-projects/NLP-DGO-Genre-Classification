@@ -1,0 +1,4 @@
+modelo,medido_en,tokens_entrada_por_titulo,tokens_salida_por_titulo,tokens_entrada_zeroshot_por_titulo,latencia_s_por_titulo,costo_usd_total,costo_usd_por_1000_titulos,dispositivo,tarifa
+FLAN-T5 + LoRA,val,157.5,7.9,,0.025,0.0,,cuda,
+FLAN-T5 few-shot (k=4),test,423.8,21.7,172.8,0.115,0.0,,cuda,
+Claude Sonnet 5.5 zero-shot,test,259.5,13.2,,0.516,0.4221,0.3257,,Batch API (50 % de la tarifa estándar)

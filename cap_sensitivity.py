@@ -7,6 +7,7 @@ y debe decidirse con VALIDACIÓN, no con test.
 
   Decidir N con validación:     python cap_sensitivity.py --split val --lora lora_r16_lr0.001_e5_v1 --zeroshot zeroshot_v2
   Reportar en test (informe):   python cap_sensitivity.py --split test
+  Con few-shot y Sonnet:         python cap_sensitivity.py --split test --fewshot fewshot_k4_v2 --sonnet sonnet_v2
 No genera nada nuevo con los modelos: re-lee las salidas crudas de FLAN-T5 y las probabilidades del baseline ya guardadas.
 """
 import argparse
@@ -26,6 +27,8 @@ def main():
     ap.add_argument("--split", choices=["val", "test"], default="val")
     ap.add_argument("--zeroshot", default="zeroshot_v2")
     ap.add_argument("--lora", default="lora", help="nombre del run de LoRA (en val: p. ej. lora_r16_lr0.001_e5_v1; en test: lora)")
+    ap.add_argument("--fewshot", default=None, help="nombre del run few-shot (p. ej. fewshot_k4_v2)")
+    ap.add_argument("--sonnet", default=None, help="nombre del run de Claude Sonnet (sonnet_v2)")
     args = ap.parse_args()
 
     df, genres = get_split(args.split)
@@ -46,8 +49,13 @@ def main():
     else:
         print(f"(falta {p_path.name}: ejecute train.py de nuevo para incluir el baseline)")
 
-    # FLAN-T5: se re-lee la salida cruda guardada y se vuelve a parsear con otro límite
-    for label, name in (("FLAN-T5 zero-shot", args.zeroshot), ("FLAN-T5 + LoRA", args.lora)):
+    # FLAN-T5 y Claude: se re-lee la salida cruda guardada y se vuelve a parsear con otro límite
+    generativos = [("FLAN-T5 zero-shot", args.zeroshot), ("FLAN-T5 + LoRA", args.lora)]
+    if args.fewshot:
+        generativos.append(("FLAN-T5 few-shot", args.fewshot))
+    if args.sonnet:
+        generativos.append(("Claude Sonnet 5.5", args.sonnet))
+    for label, name in generativos:
         path = OUT / f"pred_{name}_{args.split}.csv"
         if not path.exists():
             print(f"(falta {path.name}: se omite '{label}')")

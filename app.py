@@ -32,14 +32,15 @@ tab1, tab2, tab3, tab4 = st.tabs(
 # ─────────────────────────────────────────────────────────────────────────────
 with tab1:
     st.title("Scene2Genre-LLM")
-    st.subheader("Clasificación multietiqueta de géneros audiovisuales: modelo híbrido vs. FLAN-T5 (prompting y LoRA)")
+    st.subheader("Clasificación multietiqueta de géneros audiovisuales: modelo híbrido vs. FLAN-T5 (prompting y LoRA) y Claude Sonnet")
 
     st.markdown(
         """
         Este sistema predice los géneros de una película o serie a partir de su **sinopsis en inglés**.
         Es el proyecto final de la asignatura **Grandes Modelos de Lenguaje** (Maestría en Inteligencia Artificial):
-        compara el modelo híbrido de Scene2Genre (el *baseline*) con **FLAN-T5-base** usado de dos formas,
-        *prompting* (zero-shot) y ajuste eficiente con **LoRA**, sobre el mismo split y con las mismas métricas.
+        compara el modelo híbrido de Scene2Genre (el *baseline*) con **FLAN-T5-base** usado de tres formas,
+        *prompting* zero-shot, *prompting* **few-shot** y ajuste eficiente con **LoRA**, y con **Claude Sonnet 5.5**
+        (API de Anthropic) como referencia de un modelo grande sin entrenar, sobre el mismo split y con las mismas métricas.
 
         ---
         """
@@ -55,9 +56,11 @@ with tab1:
             |---|---|---|
             | **Baseline híbrido** | Embeddings `all-MiniLM-L6-v2` + TF-IDF sobre lemas -> `OneVsRest(LogisticRegression)` con umbral por género | El clasificador y los umbrales |
             | **FLAN-T5 zero-shot** | `google/flan-t5-base` con un *prompt* que incluye la lista de los 27 géneros | Nada: solo el prompt |
+            | **FLAN-T5 few-shot** | El mismo prompt con k ejemplos resueltos de train (banco fijo; k elegido en validación) | Nada: solo el prompt |
             | **FLAN-T5 + LoRA** | El mismo modelo con un adaptador LoRA (r = 16, 0,71 % de los parámetros) | Solo el adaptador |
+            | **Claude Sonnet 5.5** | `claude-sonnet-5-5` vía API (Batch), con el mismo prompt del zero-shot | Nada: solo el prompt |
 
-            El híbrido ordena los géneros por **probabilidad**; FLAN-T5 **genera una lista de texto** que se valida contra los
+            El híbrido ordena los géneros por **probabilidad**; FLAN-T5 y Claude **generan una lista de texto** que se valida contra los
             27 géneros. En todos los casos se conserva un máximo de **5 géneros por título**, ajustable en la pestaña de predicción.
             """
         )
@@ -110,13 +113,15 @@ with tab1:
               subgraph cluster_f { label="FLAN-T5-base"; fontname="Helvetica"; fontcolor="#9aa0a6"; color="#9aa0a6";
                 P [label="Prompt +\\nlista de 27 géneros", fillcolor="#2e7d32"];
                 Z [label="Zero-shot", fillcolor="#2e7d32"];
+                F [label="Few-shot\\n(k ejemplos)", fillcolor="#2e7d32"];
                 R [label="+ adaptador LoRA", fillcolor="#2e7d32"];
                 X [label="Texto: lista\\nde géneros", fillcolor="#2e7d32"];
                 V [label="Validar contra\\nlos 27 géneros", fillcolor="#2e7d32"];
               }
+              K [label="Claude Sonnet 5.5\\n(API, mismo prompt)", fillcolor="#6a1b9a"];
               O [label="Géneros predichos\\n(máx. 5)", fillcolor="#c62828"];
               S -> L -> T -> C; S -> E -> C; C -> O;
-              S -> P; P -> Z -> X; P -> R -> X; X -> V -> O;
+              S -> P; P -> Z -> X; P -> F -> X; P -> R -> X; X -> V -> O; P -> K -> V;
             }
             """,
             width="stretch",
@@ -127,15 +132,15 @@ with tab1:
             """
             | Conjunto | Títulos | Uso |
             |---|---|---|
-            | **Train** | 5 990 (70 %) | Ajuste: clasificador del híbrido y adaptador LoRA |
-            | **Validación** | 1 318 (15 %) | Decisiones: umbrales, prompt, hiperparámetros de LoRA y límite de géneros |
+            | **Train** | 5 990 (70 %) | Ajuste: clasificador del híbrido y adaptador LoRA; banco de ejemplos few-shot |
+            | **Validación** | 1 318 (15 %) | Decisiones: umbrales, prompt, k de few-shot, hiperparámetros de LoRA y límite de géneros |
             | **Test** | 1 296 (15 %) | Evaluación final; no se usa para decidir nada |
 
             - **Fuente:** `KLUSTERS.xlsx` - 11 240 filas, 10 083 con sinopsis y géneros, **8 604 títulos únicos**
               tras eliminar 1 479 duplicados exactos
             - **Split:** estratificación multietiqueta iterativa (el mismo para todos los modelos)
             - **Géneros:** 27 categorías (Action, Comedy, Drama, Horror, Sci-Fi…)
-            - **Modelos base:** `all-MiniLM-L6-v2` y `google/flan-t5-base` (Hugging Face)
+            - **Modelos base:** `all-MiniLM-L6-v2` y `google/flan-t5-base` (Hugging Face); `claude-sonnet-5-5` (API de Anthropic)
             """
         )
 
@@ -346,9 +351,12 @@ with tab3:
 
         # ── Selector de modelo: el híbrido de Scene2Genre o los modelos FLAN-T5 (si están disponibles) ──
         from src.eval_utils import parse_generation
-        from src.model_utils import flan_options, generate_flan_raw, load_flan
+        from src.model_utils import FLAN_FEWSHOT, fewshot_k, flan_options, generate_flan_raw, load_flan
         HYBRID = "Híbrido (baseline)"
         model_choice = st.radio("Modelo", [HYBRID] + flan_options(), horizontal=True)
+        if model_choice == FLAN_FEWSHOT:
+            st.caption(f"Few-shot: el prompt incluye {fewshot_k()} ejemplos resueltos de train (banco fijo, el mismo de la "
+                       "evaluación). Sin entrenamiento. Claude Sonnet no se ofrece aquí: requiere una clave de API con costo.")
         if len(flan_options()) == 0:
             st.caption("Los modelos FLAN-T5 no están disponibles: faltan `torch`/`transformers` o aún no se entrenó el adaptador LoRA.")
         genres_all = [str(g) for g in artifacts["mlb"].classes_]
@@ -553,7 +561,7 @@ with tab4:
     st.title("Comparación de modelos")
     st.markdown(
         "Mismo **test**, mismas sinopsis limpias y mismo split deduplicado para todos los modelos. "
-        "Las decisiones (prompt, hiperparámetros de LoRA, umbrales y límite de géneros) se tomaron con validación; "
+        "Las decisiones (prompt, k de few-shot, hiperparámetros de LoRA, umbrales y límite de géneros) se tomaron con validación; "
         "el test no se usó para decidir nada: cada modelo final se evaluó en test sin ajustes posteriores."
     )
 
@@ -585,7 +593,22 @@ with tab4:
                     lectura += " El intervalo incluye 0: no se puede descartar que la diferencia sea azar."
                 elif abs(r["IC95_inf"]) < 0.01:
                     lectura += " La ventaja es marginal: el límite inferior del intervalo está muy cerca de 0."
+            fila = bt[bt["comparación"].str.startswith("Claude Sonnet 5.5 zero-shot - FLAN-T5 + LoRA")]
+            if len(fila):
+                r = fila.iloc[0]
+                lectura += (f" Claude Sonnet (sin entrenar) frente a LoRA: {r['dif_F1_macro']:+.3f} de F1 macro "
+                            f"(IC 95 % [{r['IC95_inf']:+.3f}, {r['IC95_sup']:+.3f}]).")
         st.info(lectura)
+
+        # ── Del curso de NLP a este: por qué el baseline baja de 0.58 a 0.459 ──
+        if "Baseline híbrido" in tabla.index:
+            c1, c2, c3 = st.columns(3)
+            c1.metric("Híbrido en el curso de NLP", "0.580", help="F1 macro en el test original, con duplicados")
+            c2.metric("Mismo modelo, split deduplicado", f"{tabla.loc['Baseline híbrido', 'f1_macro']:.3f}",
+                      delta=f"{tabla.loc['Baseline híbrido', 'f1_macro'] - 0.58:+.3f}")
+            c3.metric("Duplicados eliminados", "1 479", help="Títulos repetidos; algunos de test también estaban en train")
+            st.caption("El 0.58 del curso de NLP estaba inflado: había sinopsis repetidas entre train y test. "
+                       "Todos los modelos de esta comparación usan el split deduplicado, así que el punto de partida real es el segundo número.")
 
         # ── Métricas globales ──
         st.markdown("### Métricas en test")
@@ -638,6 +661,25 @@ with tab4:
                 width="stretch", hide_index=True)
             st.caption("Si el intervalo no incluye 0, la diferencia no es atribuible solo al azar del muestreo de los títulos de test.")
 
+        # ── Costo por título ──
+        c_path = COMPARE_DIR / "costos.csv"
+        if c_path.exists():
+            st.markdown("---")
+            st.markdown("### ¿Cuánto cuesta cada título? (tokens, latencia y USD)")
+            cdf = pd.read_csv(c_path)
+            st.dataframe(cdf.rename(columns={
+                "modelo": "Modelo", "medido_en": "Medido en", "tokens_entrada_por_titulo": "Tokens de entrada / título",
+                "tokens_salida_por_titulo": "Tokens de salida / título",
+                "tokens_entrada_zeroshot_por_titulo": "Tokens de entrada del zero-shot (ref.)",
+                "latencia_s_por_titulo": "Latencia (s / título)", "costo_usd_total": "Costo total test (USD)",
+                "costo_usd_por_1000_titulos": "USD por 1 000 títulos", "dispositivo": "Dispositivo", "tarifa": "Tarifa"}),
+                width="stretch", hide_index=True)
+            st.caption(
+                "Few-shot y LoRA corren en la GPU local (costo de API 0); su latencia es el promedio por título en lotes "
+                "(la de LoRA, sobre 300 títulos de validación con lora_latency.py). "
+                "La latencia de Claude se midió con llamadas individuales en tiempo real; su costo usa la tarifa de la Batch API."
+            )
+
         # ── Sensibilidad al límite de géneros por título ──
         s_path = COMPARE_DIR / "sensibilidad_limite_test.csv"
         if s_path.exists():
@@ -663,3 +705,45 @@ with tab4:
             ej = pd.read_csv(e_path)
             tipo = st.radio("Mostrar", sorted(ej["tipo"].unique()), horizontal=True)
             st.dataframe(ej[ej["tipo"] == tipo].drop(columns="tipo"), width="stretch", hide_index=True)
+
+        # ── Hipótesis del anteproyecto (se evalúan con las tablas de arriba) ──
+        zs_, fs_, lo_, so_, ba_ = (next((m for m in tabla.index if m.startswith(p)), None) for p in
+                                   ("FLAN-T5 zero-shot", "FLAN-T5 few-shot", "FLAN-T5 + LoRA", "Claude Sonnet", "Baseline"))
+        if all((zs_, fs_, lo_, so_, ba_)) and b_path.exists() and g_path.exists():
+            st.markdown("---")
+            st.markdown("### Hipótesis del anteproyecto")
+            bt = pd.read_csv(b_path).set_index("comparación")
+            grp = pd.read_csv(g_path, index_col=0).groupby("grupo").mean(numeric_only=True)
+            f1m = tabla["f1_macro"]
+            inv_zs = tabla.loc[zs_, "invalid_rate"]
+            b_fs = bt.loc[f"{fs_} - {zs_}"] if f"{fs_} - {zs_}" in bt.index else None
+            b_lo = bt.loc[f"{lo_} - {ba_}"] if f"{lo_} - {ba_}" in bt.index else None
+            minor = grp.loc["minoritario"].drop("n_train", errors="ignore")
+            filas = [
+                ("H1", "Zero-shot queda por debajo del modelo híbrido y produce > 5 % de salidas inválidas",
+                 f"F1 {f1m[zs_]:.3f} vs. {f1m[ba_]:.3f}; inválidas {inv_zs:.1%}",
+                 "Sí" if f1m[zs_] < f1m[ba_] and inv_zs > 0.05 else ("Parcial" if f1m[zs_] < f1m[ba_] else "No")),
+            ]
+            if b_fs is not None:
+                tok = ""
+                if c_path.exists():
+                    cd = pd.read_csv(c_path).set_index("modelo")
+                    if fs_ in cd.index and pd.notna(cd.loc[fs_].get("tokens_entrada_zeroshot_por_titulo")):
+                        tok = f", con {cd.loc[fs_, 'tokens_entrada_por_titulo'] / cd.loc[fs_, 'tokens_entrada_zeroshot_por_titulo']:.1f}× tokens de entrada"
+                filas.append(("H2", "Few-shot mejora al zero-shot",
+                              f"{b_fs['dif_F1_macro']:+.3f}, IC [{b_fs['IC95_inf']:+.3f}; {b_fs['IC95_sup']:+.3f}]{tok}",
+                              "Sí" if b_fs["IC95_inf"] > 0 else "No"))
+            if b_lo is not None:
+                d, lo = b_lo["dif_F1_macro"], b_lo["IC95_inf"]
+                filas.append(("H3", "LoRA supera al modelo híbrido en ≥ +0.03 de F1 macro",
+                              f"{d:+.3f}, IC [{lo:+.4f}; {b_lo['IC95_sup']:+.3f}]",
+                              ("En el límite" if d < 0.035 or lo < 0.01 else "Sí") if d >= 0.03 and lo > 0 else "No"))
+            filas.append(("H4", "Un LLM grande es el mejor en géneros minoritarios",
+                          f"{so_.split(' zero')[0]} {minor.get(so_, float('nan')):.3f} vs. LoRA {minor.get(lo_, float('nan')):.3f} "
+                          f"e híbrido {minor.get(ba_, float('nan')):.3f}",
+                          "Sí" if minor.idxmax() == so_ else "No"))
+            st.dataframe(pd.DataFrame(filas, columns=["", "Hipótesis", "Resultado en test", "¿Se cumple?"]),
+                         width="stretch", hide_index=True)
+            st.caption("H4 se planteó con Claude Haiku; se usó Claude Sonnet 5.5 con el mismo prompt. "
+                       "Recomendación: FLAN-T5 + LoRA como solución propia (GPU de 8 GB, sin enviar datos a terceros) "
+                       "y Sonnet como techo de referencia si los datos pueden ir a una API.")

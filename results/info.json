@@ -18,5 +18,7 @@
   "Western"
  ],
  "zeroshot_prompt": "v2",
- "max_labels": 5
+ "max_labels": 5,
+ "fewshot_k": 4,
+ "sonnet_model": "claude-sonnet-5-5"
 }

@@ -1,0 +1,15 @@
+{
+ "modelo": "Claude Sonnet 5.5 zero-shot",
+ "split": "val",
+ "n": 1318,
+ "tokens_entrada_por_titulo": 258.0,
+ "tokens_salida_por_titulo": 13.3,
+ "costo_usd_total": 0.4274,
+ "costo_usd_por_1000_titulos": 0.3243,
+ "tarifa": "Batch API (50 % de la tarifa est\u00e1ndar)",
+ "negativas": 0,
+ "sin_respuesta": 0,
+ "f1_macro": 0.6397833856740393,
+ "latencia_s_por_titulo": 0.516,
+ "latencia_medida_en": "20 llamadas en tiempo real"
+}

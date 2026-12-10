@@ -81,16 +81,18 @@ def predict_genres(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Modelos FLAN-T5 (zero-shot y LoRA) para la pestaña «Predicción» de la app.
+# Modelos FLAN-T5 (zero-shot, few-shot y LoRA) para la pestaña «Predicción» de la app.
 # Los imports pesados (torch, transformers, peft) son perezosos: la app abre aunque no estén instalados.
 # ─────────────────────────────────────────────────────────────────────────────
 import importlib.util
 import json
 
 FLAN_ZEROSHOT = "FLAN-T5 zero-shot"
+FLAN_FEWSHOT = "FLAN-T5 few-shot"
 FLAN_LORA = "FLAN-T5 + LoRA"
 LORA_DIR = MODELS_DIR / "lora_final"          # lo copia flan_lora.py --test
 FLAN_CONFIG = MODELS_DIR / "flan_config.json"  # versión del prompt de cada modelo
+FEWSHOT_BANK = MODELS_DIR.parent / "results" / "fewshot_bank.json"   # banco fijo de ejemplos (lo escribe flan_fewshot.py)
 
 
 def flan_options() -> list:
@@ -98,14 +100,36 @@ def flan_options() -> list:
     if importlib.util.find_spec("torch") is None or importlib.util.find_spec("transformers") is None:
         return []
     opts = [FLAN_ZEROSHOT]
+    if FEWSHOT_BANK.exists():
+        opts.append(FLAN_FEWSHOT)
     if LORA_DIR.exists() and importlib.util.find_spec("peft") is not None:
         opts.append(FLAN_LORA)
     return opts
 
 
+def _flan_config() -> dict:
+    return json.loads(FLAN_CONFIG.read_text()) if FLAN_CONFIG.exists() else {}
+
+
 def flan_prompt_version(model_name: str) -> str:
-    cfg = json.loads(FLAN_CONFIG.read_text()) if FLAN_CONFIG.exists() else {}
-    return cfg.get("lora_prompt" if model_name == FLAN_LORA else "zeroshot_prompt", "v1")
+    key = {FLAN_LORA: "lora_prompt", FLAN_FEWSHOT: "fewshot_prompt"}.get(model_name, "zeroshot_prompt")
+    return _flan_config().get(key, "v1")
+
+
+def fewshot_k() -> int:
+    """k elegido en validación (flan_config.json); 4 si aún no se guardó."""
+    return int(_flan_config().get("fewshot_k", 4))
+
+
+def _flan_input(text: str, tok, genres: list, model_name: str):
+    """(prompt, max_input_tokens) igual que en la evaluación: few-shot usa los k primeros ejemplos del banco fijo."""
+    from src.flan_common import FEWSHOT_MAX_IN, MAX_INPUT_TOKENS, build_prompt, fit_fewshot_prompt
+    version = flan_prompt_version(model_name)
+    if model_name == FLAN_FEWSHOT:
+        bank = json.loads(FEWSHOT_BANK.read_text(encoding="utf-8"))["ejemplos"]
+        shots = [(b["plot"], b["genres"]) for b in bank[:fewshot_k()]]
+        return fit_fewshot_prompt(text, genres, shots, tok, version)[0], FEWSHOT_MAX_IN
+    return build_prompt(text, genres, version), MAX_INPUT_TOKENS
 
 
 def load_flan(model_name: str):
@@ -120,13 +144,13 @@ def load_flan(model_name: str):
 
 def generate_flan_raw(text: str, tok, model, genres: list, model_name: str) -> str:
     """Salida cruda de FLAN-T5 (decoding greedy, mismo prompt que en la evaluación). El parser y el límite se aplican aparte."""
-    from src.flan_common import build_prompt, generate_texts
-    return generate_texts(model, tok, [build_prompt(text, genres, flan_prompt_version(model_name))])[0]
+    from src.flan_common import generate_texts
+    prompt, max_in = _flan_input(text, tok, genres, model_name)
+    return generate_texts(model, tok, [prompt], max_input_tokens=max_in)[0]
 
 
 def predict_flan(text: str, tok, model, genres: list, model_name: str, max_labels: int = 5) -> dict:
     """Genera con el mismo prompt y el mismo parser que en la evaluación. Si no hay géneros válidos, la salida es inválida."""
     from src.eval_utils import parse_generation
-    from src.flan_common import build_prompt, generate_texts
-    raw = generate_texts(model, tok, [build_prompt(text, genres, flan_prompt_version(model_name))])[0]
+    raw = generate_flan_raw(text, tok, model, genres, model_name)
     return {"raw": raw, "predicted": parse_generation(raw, genres, max_labels)}

@@ -1,0 +1,10 @@
+{
+ "modelo": "FLAN-T5 + LoRA",
+ "split": "val",
+ "n": 300,
+ "tokens_entrada_por_titulo": 157.5,
+ "tokens_salida_por_titulo": 7.9,
+ "latencia_s_por_titulo": 0.025,
+ "costo_usd_total": 0.0,
+ "dispositivo": "cuda"
+}
