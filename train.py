@@ -2,7 +2,7 @@
 PASO 4 · Entrenar el baseline híbrido de Scene2Genre (TF-IDF de lemas + embeddings MiniLM → OneVsRest LogReg).
 
 Es el train.py original, adaptado al proyecto de comparación de modelos:
-  · usa el split deduplicado y estratificado de prepare_data.py (data/split.json), no un train_test_split aleatorio;
+  · usa el split estratificado de prepare_data.py (data/split.json), no un train_test_split aleatorio;
   · la entrada es la sinopsis limpia, la misma que reciben los modelos FLAN-T5;
   · los umbrales manuales («matching the notebook») están APAGADOS por defecto (MANUAL_OVERRIDES = False): así ningún umbral
     depende de haber mirado resultados anteriores. Ponga True para reproducir el train.py original;

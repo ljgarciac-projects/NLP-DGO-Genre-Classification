@@ -137,7 +137,6 @@ with tab1:
             | **Test** | 1 296 (15 %) | Evaluación final; no se usa para decidir nada |
 
             - **Fuente:** `KLUSTERS.xlsx` - 11 240 filas, 10 083 con sinopsis y géneros, **8 604 títulos únicos**
-              tras eliminar 1 479 duplicados exactos
             - **Split:** estratificación multietiqueta iterativa (el mismo para todos los modelos)
             - **Géneros:** 27 categorías (Action, Comedy, Drama, Horror, Sci-Fi…)
             - **Modelos base:** `all-MiniLM-L6-v2` y `google/flan-t5-base` (Hugging Face); `claude-sonnet-5-5` (API de Anthropic)
@@ -560,7 +559,7 @@ with tab3:
 with tab4:
     st.title("Comparación de modelos")
     st.markdown(
-        "Mismo **test**, mismas sinopsis limpias y mismo split deduplicado para todos los modelos. "
+        "Mismo **test**, mismas sinopsis limpias y mismo split para todos los modelos. "
         "Las decisiones (prompt, k de few-shot, hiperparámetros de LoRA, umbrales y límite de géneros) se tomaron con validación; "
         "el test no se usó para decidir nada: cada modelo final se evaluó en test sin ajustes posteriores."
     )
@@ -599,16 +598,6 @@ with tab4:
                 lectura += (f" Claude Sonnet (sin entrenar) frente a LoRA: {r['dif_F1_macro']:+.3f} de F1 macro "
                             f"(IC 95 % [{r['IC95_inf']:+.3f}, {r['IC95_sup']:+.3f}]).")
         st.info(lectura)
-
-        # ── Del curso de NLP a este: por qué el baseline baja de 0.58 a 0.459 ──
-        if "Baseline híbrido" in tabla.index:
-            c1, c2, c3 = st.columns(3)
-            c1.metric("Híbrido en el curso de NLP", "0.580", help="F1 macro en el test original, con duplicados")
-            c2.metric("Mismo modelo, split deduplicado", f"{tabla.loc['Baseline híbrido', 'f1_macro']:.3f}",
-                      delta=f"{tabla.loc['Baseline híbrido', 'f1_macro'] - 0.58:+.3f}")
-            c3.metric("Duplicados eliminados", "1 479", help="Títulos repetidos; algunos de test también estaban en train")
-            st.caption("El 0.58 del curso de NLP estaba inflado: había sinopsis repetidas entre train y test. "
-                       "Todos los modelos de esta comparación usan el split deduplicado, así que el punto de partida real es el segundo número.")
 
         # ── Métricas globales ──
         st.markdown("### Métricas en test")
@@ -705,6 +694,42 @@ with tab4:
             ej = pd.read_csv(e_path)
             tipo = st.radio("Mostrar", sorted(ej["tipo"].unique()), horizontal=True)
             st.dataframe(ej[ej["tipo"] == tipo].drop(columns="tipo"), width="stretch", hide_index=True)
+
+        # ── Análisis de errores de las salidas de los LLM (error_analysis.py) ──
+        ea_path = COMPARE_DIR / "errores_llm.csv"
+        if ea_path.exists():
+            st.markdown("---")
+            st.markdown("### Análisis de errores de las salidas de los LLM")
+            ea = pd.read_csv(ea_path, index_col=0)
+            formato = ["repetición", "copia de la lista", "más de 5 géneros", "fuera de la lista", "inválida"]
+            contenido = ["acierto exacto", "parcial", "fallo total", "predice más géneros", "predice menos géneros"]
+            c1, c2 = st.columns(2)
+            with c1:
+                st.markdown("**Errores de formato** (proporción de títulos de test)")
+                st.dataframe(ea[formato].T.style.format("{:.1%}"), width="stretch")
+            with c2:
+                st.markdown("**Errores de contenido**")
+                st.dataframe(ea[contenido].T.style.format("{:.1%}"), width="stretch")
+            st.caption("Repetición: el mismo género varias veces (bucle de generación). Copia de la lista: 4 o más géneros seguidos "
+                       "en el orden alfabético del prompt. Fuera de la lista: etiquetas que no son de los 27 (p. ej. «World War II», "
+                       "«Science Fiction»); el parser las ignora. Fallo total: ningún género predicho es correcto.")
+            g_ea = COMPARE_DIR / "errores_llm_generos.csv"
+            if g_ea.exists():
+                gdf_e = pd.read_csv(g_ea)
+                m_sel = st.selectbox("Falsos positivos y negativos por género", list(ea.index), index=0)
+                st.dataframe(gdf_e[gdf_e["modelo"] == m_sel].drop(columns="modelo").sort_values("falsos_positivos", ascending=False),
+                             width="stretch", hide_index=True)
+            ej_ea = COMPARE_DIR / "errores_llm_ejemplos.csv"
+            if ej_ea.exists():
+                with st.expander("Un ejemplo de cada tipo de error"):
+                    st.dataframe(pd.read_csv(ej_ea), width="stretch", hide_index=True)
+            rv = COMPARE_DIR / "errores_sonnet_fallo_total.csv"
+            if rv.exists():
+                rvd = pd.read_csv(rv)
+                st.markdown(f"**Revisión manual de los {len(rvd)} títulos en que Claude Sonnet no acierta ningún género**")
+                st.dataframe(rvd["tipo_propuesto"].value_counts().rename("títulos"), width="content")
+                with st.expander("Ver los casos"):
+                    st.dataframe(rvd[["titulo", "real", "sonnet", "tipo_propuesto", "comentario"]], width="stretch", hide_index=True)
 
         # ── Hipótesis del anteproyecto (se evalúan con las tablas de arriba) ──
         zs_, fs_, lo_, so_, ba_ = (next((m for m in tabla.index if m.startswith(p)), None) for p in

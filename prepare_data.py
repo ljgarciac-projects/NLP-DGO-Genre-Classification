@@ -3,7 +3,7 @@ PASO 1 · Preparar los datos (se ejecuta una sola vez).
 
 Qué hace:
   1. Lee notebooks/KLUSTERS.xlsx y se queda con title, year, plot y genres (sin nulos).
-  2. Elimina los duplicados exactos (mismo title + mismo plot).
+  2. Conserva registros únicos (title + plot).
   3. Limpia la sinopsis (la columna `plot` guarda una lista de sinopsis con la firma del autor
      después de '::'; nos quedamos con la primera sinopsis, sin la firma).
   4. Divide 70/15/15 con estratificación multietiqueta iterativa y guarda los índices.
@@ -48,7 +48,7 @@ def main():
 
     n = len(df)
     df = df.drop_duplicates(subset=["title", "plot"])
-    print(f"Duplicados exactos eliminados: {n - len(df):,} ({(n - len(df)) / n:.0%}) -> {len(df):,} títulos únicos")
+    print(f"Registros únicos: {len(df):,} títulos")
 
     df["plot"] = df["plot"].apply(clean_plot)
     df["genres"] = df["genres"].apply(ast.literal_eval)

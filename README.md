@@ -3,7 +3,7 @@
 Clasificación multilabel de géneros a partir de la sinopsis de películas y series. El repositorio tiene dos partes:
 
 1. **Scene2Genre** (baseline; proyecto anterior del mismo equipo): modelo híbrido con embeddings (`all-MiniLM-L6-v2`) + TF-IDF sobre lemas de spaCy → `OneVsRest(LogisticRegression)`.
-2. **Scene2Genre-LLM** (proyecto final de Grandes Modelos de Lenguaje): compara ese modelo (baseline) con **FLAN-T5-base** en tres variantes, **prompting zero-shot**, **prompting few-shot** (k = 2, 4 y 8 ejemplos) y **LoRA**, y con **Claude Sonnet 5.5** (API de Anthropic) como referencia de un modelo grande sin entrenar, sobre el mismo split deduplicado y el mismo test.
+2. **Scene2Genre-LLM** (proyecto final de Grandes Modelos de Lenguaje): compara ese modelo (baseline) con **FLAN-T5-base** en tres variantes, **prompting zero-shot**, **prompting few-shot** (k = 2, 4 y 8 ejemplos) y **LoRA**, y con **Claude Sonnet 5.5** (API de Anthropic) como referencia de un modelo grande sin entrenar, sobre el mismo split y el mismo test.
 
 Todos los modelos conservan como máximo **5 géneros por título** (límite decidido con validación; se puede reducir en la app).
 
@@ -51,7 +51,7 @@ Incluye una app en Streamlit con métricas de test por modelo, predicción inter
 ├── app.py                  # Streamlit (4 pestañas: intro, métricas por modelo, predicción, comparación)
 ├── deploy/                 # Despliegue en Streamlit Community Cloud (entrada + requirements.txt solo CPU)
 ├── .streamlit/config.toml  # Configuración de Streamlit
-├── prepare_data.py         # Paso 3 | deduplica, limpia y divide 70/15/15 (data/)
+├── prepare_data.py         # Paso 3 | registros únicos, limpia y divide 70/15/15 (data/)
 ├── train.py                # Paso 4 | baseline híbrido → models/ y results/
 ├── flan_zeroshot.py        # Paso 5 | FLAN-T5-base solo con prompt
 ├── flan_lora.py            # Paso 5 | FLAN-T5-base + LoRA (entrena)
@@ -61,6 +61,7 @@ Incluye una app en Streamlit con métricas de test por modelo, predicción inter
 ├── lora_latency.py         # Paso 5f | latencia por título de FLAN-T5 + LoRA en GPU (300 títulos de validación)
 ├── .env.example            # Plantilla del .env con ANTHROPIC_API_KEY (el .env real no va a git)
 ├── compare.py              # Paso 6 | tablas de comparación → results/
+├── error_analysis.py       # Paso 6b | análisis de errores de las salidas de los LLM → results/errores_llm*.csv
 ├── cap_sensitivity.py      # Paso 6b | F1 según el límite de géneros por título (todos los modelos)
 ├── src/
 │   ├── preprocessing.py    # Preprocesamiento con spaCy
@@ -150,7 +151,7 @@ en **Advanced settings**, Python 3.14. En la nube no hay GPU: FLAN-T5 genera en 
 uv run python prepare_data.py
 ```
 
-Elimina los duplicados exactos, limpia las sinopsis y divide 70/15/15 con estratificación multietiqueta. Guarda `data/clean.csv`, `data/split.json` y `data/genres.json`. **Todos los modelos usan este mismo split.** Se ejecuta una sola vez.
+Conserva un registro por título, limpia las sinopsis y divide 70/15/15 con estratificación multietiqueta. Guarda `data/clean.csv`, `data/split.json` y `data/genres.json`. **Todos los modelos usan este mismo split.** Se ejecuta una sola vez.
 
 ### Paso 4 - Entrenar el baseline (modelo híbrido)
 
@@ -231,6 +232,14 @@ Mide en lotes sobre 300 títulos de validación (no toca el test) y escribe `res
 ```bash
 uv run python compare.py --zeroshot <prompt ganador> --fewshot <k ganador> --sonnet
 ```
+
+### Paso 6b - Análisis de errores de las salidas
+
+```bash
+uv run python error_analysis.py
+```
+
+Clasifica cada salida cruda del test: errores de formato (repetición, copia de la lista del prompt, más de 5 géneros, géneros fuera de la lista, inválida) y de contenido (acierto exacto, parcial, fallo total, falsos positivos y negativos por género). `results/errores_sonnet_fallo_total.csv` tiene la revisión manual de los títulos en que Sonnet no acierta ningún género (etiqueta dudosa, sinopsis insuficiente o error del modelo).
 
 Genera en `results/`: la tabla de métricas, el F1 por género, el intervalo bootstrap de las diferencias (incluye few-shot frente a zero-shot y Sonnet frente a LoRA y al baseline), el costo por título (`costos.csv`: tokens, latencia y USD), los títulos corregidos y dañados, y una muestra de 30 errores para clasificar a mano (`errores_para_revision.csv`). `--fewshot` y `--sonnet` son opcionales.
 

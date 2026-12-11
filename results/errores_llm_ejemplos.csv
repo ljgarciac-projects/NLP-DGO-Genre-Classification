@@ -1,0 +1,16 @@
+modelo,tipo,id,titulo,real,salida_cruda,parseado
+FLAN-T5 zero-shot,inválida,726,Euro 2016,Game-Show,Sports,
+FLAN-T5 zero-shot,fuera de la lista,289,Men in Black 3,"Action, Adventure, Comedy, Sci-Fi","Drama, Comedy, Comedy, Crime, Documentary, Comedy, Horror, Music, Musical, Mystery, News, Reality-TV, Romance, Sci-Fi, Short, Sport, Talk-","Drama, Comedy, Crime, Documentary, Horror"
+FLAN-T5 zero-shot,repetición,13,Isabel,"Short, Drama, Family","Drama, Comedy, Comedy, Family, Fantasy, Film-Noir, Film-Noir, Family, Fantasy, Film-Noir, Thriller, War, Western","Drama, Comedy, Family, Fantasy, Film-Noir"
+FLAN-T5 zero-shot,copia de la lista,30,Euphoria,"Drama, Mystery","Drama, Comedy, Comedy, Horror, Music, Musical, Mystery, News, Reality-TV, Romance, Sci-Fi, Short, Sport, Talk-Show, Thriller,","Drama, Comedy, Horror, Music, Musical"
+FLAN-T5 zero-shot,más de 5 géneros,13,Isabel,"Short, Drama, Family","Drama, Comedy, Comedy, Family, Fantasy, Film-Noir, Film-Noir, Family, Fantasy, Film-Noir, Thriller, War, Western","Drama, Comedy, Family, Fantasy, Film-Noir"
+FLAN-T5 zero-shot,fallo total,10,Westworld,"Action, Sci-Fi, Thriller, Western",Comedy,Comedy
+FLAN-T5 few-shot (k=4),inválida,1853,Moneyball,"Biography, Drama, Sport","Sports, Sports",
+FLAN-T5 few-shot (k=4),fuera de la lista,123,Mission: Impossible - Fallout,"Action, Adventure, Thriller","Drama, Comedy, Comedy, Horror, Music, Musical, Mystery, World War II, War","Drama, Comedy, Horror, Music, Musical"
+FLAN-T5 few-shot (k=4),repetición,3,The Simpsons Movie,"Animation, Adventure, Comedy","Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy, Comedy,",Comedy
+FLAN-T5 few-shot (k=4),copia de la lista,13,Isabel,"Short, Drama, Family","Drama, Family, Fantasy, Film-Noir, Comedy, Family, Horror, Music, Musical, Mystery, News, Reality-TV","Drama, Family, Fantasy, Film-Noir, Comedy"
+FLAN-T5 few-shot (k=4),más de 5 géneros,13,Isabel,"Short, Drama, Family","Drama, Family, Fantasy, Film-Noir, Comedy, Family, Horror, Music, Musical, Mystery, News, Reality-TV","Drama, Family, Fantasy, Film-Noir, Comedy"
+FLAN-T5 few-shot (k=4),fallo total,10,Westworld,"Action, Sci-Fi, Thriller, Western",Horror,Horror
+FLAN-T5 + LoRA,más de 5 géneros,3,The Simpsons Movie,"Animation, Adventure, Comedy","Comedy, Action, Adventure, Family, Sci-Fi, Animation","Comedy, Action, Adventure, Family, Sci-Fi"
+FLAN-T5 + LoRA,fallo total,49,CSI,Family,"Drama, Thriller, Crime","Drama, Thriller, Crime"
+Claude Sonnet 5.5,fallo total,49,CSI,Family,"Crime, Mystery, Comedy","Crime, Mystery, Comedy"
